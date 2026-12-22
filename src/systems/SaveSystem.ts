@@ -15,7 +15,7 @@ export function createDefaultSave(): SaveData {
     selectedCharacter: 'boy',
     uiTheme: 'light',
     environmentPref: 'auto',
-    highestUnlockedLevel: 1,
+    highestUnlockedLevel: 5,
     completedLevels: [],
     unlockedAbilities: ['focus_bolt', 'quick_dash'],
     selectedUpgrade: null,
@@ -67,10 +67,7 @@ export function loadSave(): SaveData {
         parsed.environmentPref === 'day' || parsed.environmentPref === 'night'
           ? parsed.environmentPref
           : 'auto',
-      highestUnlockedLevel: Math.max(
-        1,
-        Math.min(5, typeof parsed.highestUnlockedLevel === 'number' ? Math.floor(parsed.highestUnlockedLevel) : 1)
-      ),
+      highestUnlockedLevel: 5,
       completedLevels: Array.from(new Set(completed)).sort((a, b) => a - b),
       unlockedAbilities: Array.from(new Set(unlocked)),
       selectedUpgrade:

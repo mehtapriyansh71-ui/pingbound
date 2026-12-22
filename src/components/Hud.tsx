@@ -7,7 +7,6 @@ import {
   Pause,
   Radar,
   Shield,
-  Sparkles,
   Sun,
   Volume2,
   VolumeX,
@@ -15,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { BUILDINGS, FOUNTAIN_CENTER, ROADS } from '../data/campusMapData';
+import { drawCharacterFrame } from '../game/art/CharacterDraw';
 import {
   CHARACTER_META,
   type AbilityId,
@@ -36,20 +36,54 @@ interface Props {
   onSelectSpecial: (id: AbilityId) => void;
 }
 
+function HeroPortrait({ character, lowHp }: { character: CharacterId; lowHp: boolean }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.save();
+    // Zoom & shift down so face, hair, eyes, and collar sit dead-center in the circular portrait!
+    ctx.translate(0, 42);
+    drawCharacterFrame(
+      ctx,
+      c.width,
+      c.height,
+      {
+        character,
+        animState: lowHp ? 'hit' : 'idle_alt',
+        facingAngle: Math.PI * 0.5,
+        time: 0.4,
+        animProgress: 0.1,
+        speedRatio: 0,
+        shieldActive: false,
+        flowActive: false,
+        speedBoostActive: false,
+        hitFlash: false,
+      },
+      1.32
+    );
+    ctx.restore();
+  }, [character, lowHp]);
+  return <canvas ref={ref} width={88} height={88} className="hud-portrait-canvas" aria-hidden="true" />;
+}
+
 function abilityIcon(id: AbilityId) {
   switch (id) {
     case 'focus_bolt':
-      return <Zap size={18} />;
+      return <Zap size={16} />;
     case 'quick_dash':
-      return <Wind size={18} />;
+      return <Wind size={16} />;
     case 'focus_pulse':
-      return <Radar size={18} />;
+      return <Radar size={16} />;
     case 'mute_shield':
-      return <Shield size={18} />;
+      return <Shield size={16} />;
     case 'time_bubble':
-      return <Clock size={18} />;
+      return <Clock size={16} />;
     case 'flow_state':
-      return <Flame size={18} />;
+      return <Flame size={16} />;
   }
 }
 
@@ -79,42 +113,37 @@ export function Hud({
     const isNight = hud.timeOfDay === 'night';
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = isNight ? '#1D2D36' : '#7CB06C';
+    ctx.fillStyle = isNight ? '#192833' : '#73AB65';
     ctx.fillRect(0, 0, w, h);
 
-    // Roads
-    ctx.fillStyle = isNight ? '#344057' : '#858C99';
+    ctx.fillStyle = isNight ? '#313D54' : '#7E8694';
     for (const r of ROADS) {
       if (r.orientation === 'plaza') {
-        ctx.fillStyle = isNight ? '#3D4861' : '#DFCFAF';
+        ctx.fillStyle = isNight ? '#3B4761' : '#E2D2B4';
         ctx.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy);
-        ctx.fillStyle = isNight ? '#344057' : '#858C99';
+        ctx.fillStyle = isNight ? '#313D54' : '#7E8694';
       } else {
         ctx.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy);
       }
     }
 
-    // Buildings
     for (const b of BUILDINGS) {
-      ctx.fillStyle = isNight ? '#1B2A3A' : b.roofColorDay;
+      ctx.fillStyle = isNight ? '#192736' : b.roofColorDay;
       ctx.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy);
     }
 
-    // Fountain
     ctx.fillStyle = '#52C4DF';
     ctx.beginPath();
-    ctx.arc(FOUNTAIN_CENTER.x * sx, FOUNTAIN_CENTER.y * sy, 4, 0, Math.PI * 2);
+    ctx.arc(FOUNTAIN_CENTER.x * sx, FOUNTAIN_CENTER.y * sy, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hazard zones
     for (const hz of minimap.hazardZones) {
-      ctx.fillStyle = 'rgba(214, 69, 80, 0.45)';
+      ctx.fillStyle = 'rgba(214, 69, 80, 0.5)';
       ctx.beginPath();
-      ctx.arc(hz.x * sx, hz.y * sy, Math.max(3, hz.radius * sx), 0, Math.PI * 2);
+      ctx.arc(hz.x * sx, hz.y * sy, Math.max(2.5, hz.radius * sx), 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Collectibles
     for (const c of minimap.collectibles) {
       const isMission =
         c.kind === 'research_paper' ||
@@ -124,37 +153,33 @@ export function Hud({
         c.kind === 'submission_packet';
       ctx.fillStyle = isMission ? '#F4B942' : '#45C4B0';
       ctx.beginPath();
-      ctx.arc(c.x * sx, c.y * sy, isMission ? 3.5 : 2, 0, Math.PI * 2);
+      ctx.arc(c.x * sx, c.y * sy, isMission ? 3.2 : 1.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Spawn warnings
     for (const sw of minimap.spawnWarnings) {
       ctx.strokeStyle = '#FF5F6D';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(sw.x * sx, sw.y * sy, 4.5, 0, Math.PI * 2);
+      ctx.arc(sw.x * sx, sw.y * sy, 4, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Enemies
     for (const e of minimap.enemies) {
       ctx.fillStyle = e.isBoss ? '#FF2E4D' : e.isElite ? '#F0A202' : '#E85D3F';
       ctx.beginPath();
-      ctx.arc(e.x * sx, e.y * sy, e.isBoss ? 5.2 : e.isElite ? 3.4 : 2.2, 0, Math.PI * 2);
+      ctx.arc(e.x * sx, e.y * sy, e.isBoss ? 4.8 : e.isElite ? 3 : 2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Objective beacon ring
     if (minimap.objectiveX !== null && minimap.objectiveY !== null) {
       ctx.strokeStyle = minimap.objectiveType === 'boss' ? '#FF2E4D' : '#F7C948';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(minimap.objectiveX * sx, minimap.objectiveY * sy, 6.5, 0, Math.PI * 2);
+      ctx.arc(minimap.objectiveX * sx, minimap.objectiveY * sy, 5.5, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Player chevron
     ctx.save();
     ctx.translate(minimap.playerX * sx, minimap.playerY * sy);
     ctx.rotate(minimap.playerAngle);
@@ -162,9 +187,9 @@ export function Hud({
     ctx.strokeStyle = '#141926';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(5.5, 0);
-    ctx.lineTo(-4, -3.5);
-    ctx.lineTo(-4, 3.5);
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-3.5, -3);
+    ctx.lineTo(-3.5, 3);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -173,103 +198,107 @@ export function Hud({
 
   const hpPct = Math.max(0, Math.min(100, (hud.health / Math.max(1, hud.maxHealth)) * 100));
   const shieldPct = Math.max(0, Math.min(100, (hud.shield / Math.max(1, hud.maxShield)) * 100));
+  const unlockedAbilities = hud.abilities.filter((a) => a.unlocked);
+  const lockedCount = hud.abilities.length - unlockedAbilities.length;
 
   return (
     <div className="hud-layer">
-      {/* Top Perimeter */}
+      {/* Compact Peripheral Top Row */}
       <div>
         <div className="hud-top-row">
-          {/* Vitals */}
-          <div className="hud-card hud-vitals">
-            <div className="hud-vitals-header">
-              <span className="hud-char-name">{CHARACTER_META[character].name}</span>
-              <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
-                {hud.health}/{hud.maxHealth} HP
-              </span>
+          {/* Sleek Hero Portrait + Slanted HP Bar */}
+          <div className="hud-vitals-bar">
+            <div className="hud-portrait-ring">
+              <HeroPortrait character={character} lowHp={hpPct <= 30} />
             </div>
-            <div className="bar-track" aria-label={`Health ${hud.health} of ${hud.maxHealth}`}>
-              <div className={`bar-fill-hp ${hpPct <= 30 ? 'low' : ''}`} style={{ width: `${hpPct}%` }} />
-            </div>
-            {hud.shield > 0 && (
-              <div className="bar-track" aria-label={`Shield ${hud.shield}`}>
-                <div className="bar-fill-shield" style={{ width: `${shieldPct}%` }} />
-              </div>
-            )}
-            <div className="hud-meta-line">
-              <span className="mono">SCORE {hud.score}</span>
-              {hud.combo > 1 ? (
-                <span className="badge badge-accent">{hud.combo}x COMBO</span>
-              ) : (
-                <span className="mono">{hud.focusSparks} SPARKS</span>
-              )}
-            </div>
-          </div>
-
-          {/* Objective & Wave */}
-          <div className="hud-card hud-objective">
-            <div className="hud-obj-title">
-              <span className="badge badge-primary">L{hud.levelNumber}</span>
-              <span>{hud.levelTitle}</span>
-            </div>
-            <div className="hud-obj-desc">{hud.objectiveText}</div>
-            <div className="hud-obj-pills">
-              <span className="badge badge-accent">
-                {hud.collectiblesGathered}/{hud.collectiblesRequired} {hud.collectibleLabel}
-              </span>
-              <span className="badge badge-secondary">
-                Wave {Math.max(1, hud.waveCurrent)}/{hud.waveTotal}
-              </span>
-              {hud.aiSource === 'gemini' && (
-                <span className="badge badge-success">
-                  <Sparkles size={11} />
-                  Gemini Live
+            <div className="hud-vitals-stack">
+              <div className="hud-vitals-top">
+                <span className="hud-char-name">{CHARACTER_META[character].name}</span>
+                <span className="mono hud-hp-num">
+                  {hud.health}/{hud.maxHealth}
                 </span>
+              </div>
+              <div className="hud-bar-shell" aria-label={`Health ${hud.health} of ${hud.maxHealth}`}>
+                <div
+                  className={`hud-bar-hp ${hpPct <= 30 ? 'low' : ''}`}
+                  style={{ width: `${hpPct}%` }}
+                />
+              </div>
+              {hud.shield > 0 && (
+                <div className="hud-bar-shell shield" aria-label={`Shield ${hud.shield}`}>
+                  <div className="hud-bar-shield" style={{ width: `${shieldPct}%` }} />
+                </div>
               )}
+              <div className="hud-stat-chips">
+                <span className="mono">{hud.score} PTS</span>
+                {hud.focusSparks > 0 && <span className="mono">• {hud.focusSparks}✦</span>}
+                {hud.combo > 1 && <span className="hud-combo-chip">{hud.combo}x</span>}
+              </div>
             </div>
           </div>
 
-          {/* Quick Utility Actions */}
-          <div className="hud-right-col hud-interactive">
-            <div className="hud-quick-btns">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={onToggleTheme}
-                aria-label="Toggle light or dark interface theme"
-                title={`UI: ${uiTheme}`}
-              >
-                {uiTheme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={onToggleMute}
-                aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-              >
-                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-              </button>
-              <button type="button" className="icon-btn" onClick={onPause} aria-label="Pause game">
-                <Pause size={16} />
-              </button>
+          {/* Slim Single-Strip Mission Objective Pill (NO GEMINI LIVE badge!) */}
+          <div className="hud-mission-strip">
+            <span className="hud-lvl-tag">L{hud.levelNumber}</span>
+            <div className="hud-mission-copy">
+              <span className="hud-mission-name">{hud.levelTitle}</span>
+              <span className="hud-mission-sep">•</span>
+              <span className="hud-mission-obj">{hud.objectiveText}</span>
             </div>
+            <div className="hud-mission-counters">
+              <span className="hud-counter-chip gold mono">
+                {hud.collectiblesGathered}/{hud.collectiblesRequired}
+              </span>
+              <span className="hud-counter-chip wave mono">
+                W{Math.max(1, hud.waveCurrent)}/{hud.waveTotal}
+              </span>
+            </div>
+          </div>
+
+          {/* Compact Utility Buttons */}
+          <div className="hud-quick-btns hud-interactive">
+            <button
+              type="button"
+              className="hud-util-btn"
+              onClick={onToggleTheme}
+              aria-label="Toggle light or dark interface theme"
+              title={`UI Theme: ${uiTheme}`}
+            >
+              {uiTheme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
+            <button
+              type="button"
+              className="hud-util-btn"
+              onClick={onToggleMute}
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            <button
+              type="button"
+              className="hud-util-btn"
+              onClick={onPause}
+              aria-label="Pause game"
+            >
+              <Pause size={15} />
+            </button>
           </div>
         </div>
 
-        {/* Active Boss Health Bar */}
+        {/* Dramatic Compact Boss Health Strip */}
         {hud.boss && (
-          <div className="hud-boss-wrap" role="status" aria-label={`Boss ${hud.boss.title}`}>
+          <div className="hud-boss-strip" role="status" aria-label={`Boss ${hud.boss.title}`}>
             <div className="hud-boss-top">
-              <div>
-                <span className="hud-boss-name">{hud.boss.title}</span>{' '}
-                <span className="hud-boss-sub">• {hud.boss.subtitle}</span>
-              </div>
-              <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--danger)' }}>
-                {hud.boss.hp}/{hud.boss.maxHp} {hud.boss.phase >= 2 ? '• PHASE 2' : ''}
+              <span className="hud-boss-name">{hud.boss.title}</span>
+              <span className="hud-boss-sub">{hud.boss.subtitle}</span>
+              <span className="mono hud-boss-hp-num">
+                {hud.boss.hp}/{hud.boss.maxHp}
+                {hud.boss.phase >= 2 ? ' • P2' : ''}
               </span>
             </div>
-            <div className="bar-track" style={{ height: 12 }}>
+            <div className="hud-bar-shell boss">
               <div
-                className="bar-fill-boss"
+                className="hud-bar-boss"
                 style={{ width: `${Math.max(0, (hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100)}%` }}
               />
             </div>
@@ -277,44 +306,54 @@ export function Hud({
         )}
       </div>
 
-      {/* Bottom Perimeter: Abilities + Interact Prompt + Minimap */}
+      {/* Bottom Peripheral Row: Compact Hotbar + Sleek Minimap */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {hud.interactPrompt && <div className="interact-prompt">{hud.interactPrompt}</div>}
         <div className="hud-bottom-row">
-          <div className="ability-bar hud-interactive" aria-label="Player abilities">
-            {hud.abilities.map((ab) => {
+          {/* Compact Hotbar showing unlocked abilities prominently */}
+          <div className="hud-hotbar hud-interactive" aria-label="Player abilities">
+            {unlockedAbilities.map((ab) => {
               const isSpecialChoice = ['mute_shield', 'time_bubble', 'flow_state'].includes(ab.id);
               const isEquipped = hud.equippedSpecial === ab.id;
+              const cdPct = ab.cooldownMs > 0 ? Math.min(100, (ab.remainingMs / ab.cooldownMs) * 100) : 0;
               const cdSec = (ab.remainingMs / 1000).toFixed(1);
               return (
                 <button
                   key={ab.id}
                   type="button"
                   title={`${ab.name} (${ab.keyBind}) — ${ab.description}`}
-                  className={`ability-slot ${!ab.unlocked ? 'locked' : ab.remainingMs <= 0 ? 'ready' : ''} ${
+                  className={`hud-slot ${ab.remainingMs <= 0 ? 'ready' : 'cooling'} ${
                     isEquipped || ab.activeMs > 0 ? 'active' : ''
                   }`}
                   onClick={() => {
-                    if (isSpecialChoice && ab.unlocked) onSelectSpecial(ab.id);
+                    if (isSpecialChoice) onSelectSpecial(ab.id);
                   }}
                 >
-                  {ab.unlocked ? abilityIcon(ab.id) : <Lock size={15} />}
-                  <span className="ability-key">
-                    {isSpecialChoice ? (isEquipped ? 'Q ★' : 'Q') : ab.keyBind.split(' ')[0]}
+                  {abilityIcon(ab.id)}
+                  <span className="hud-slot-key">
+                    {isSpecialChoice ? 'Q' : ab.keyBind.split(' ')[0]}
                   </span>
-                  {ab.unlocked && ab.remainingMs > 120 && (
-                    <span className="ability-cd-mask">{cdSec}</span>
+                  {ab.remainingMs > 120 && (
+                    <>
+                      <span className="hud-slot-fill" style={{ height: `${cdPct}%` }} />
+                      <span className="hud-slot-cd mono">{cdSec}</span>
+                    </>
                   )}
                 </button>
               );
             })}
+            {lockedCount > 0 && (
+              <div className="hud-locked-pill" title={`${lockedCount} abilities unlock in later levels`}>
+                <Lock size={11} />
+                <span className="mono">+{lockedCount}</span>
+              </div>
+            )}
           </div>
 
-          <div className="minimap-card">
-            <canvas ref={miniRef} width={186} height={124} className="minimap-canvas" />
-            <div className="minimap-caption">
+          <div className="hud-minimap-wrap">
+            <canvas ref={miniRef} width={156} height={104} className="hud-minimap-canvas" />
+            <div className="hud-minimap-label">
               <span>{hud.currentLocation}</span>
-              <span>{hud.activeRoute}</span>
             </div>
           </div>
         </div>

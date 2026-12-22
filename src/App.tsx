@@ -54,7 +54,7 @@ export function App() {
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<ScreenMode>('menu');
   const [modal, setModal] = useState<ModalKind>('none');
-  const [selectedLevel, setSelectedLevel] = useState<number>(() => save.highestUnlockedLevel);
+  const [selectedLevel, setSelectedLevel] = useState<number>(1);
   const [geminiConfigured, setGeminiConfigured] = useState(false);
 
   const [hud, setHud] = useState<HudSnapshot | null>(null);
@@ -286,6 +286,7 @@ export function App() {
   const returnToMenu = useCallback(() => {
     AudioManager.playClick();
     clearNotifications();
+    sceneRef.current?.setPaused(false);
     setDefeatReport(null);
     setLevelResult(null);
     setBossIntro(null);

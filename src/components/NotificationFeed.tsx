@@ -6,21 +6,20 @@ interface Props {
 }
 
 /**
- * Incoming-only notification feed.
- * Zero reply buttons, zero player response choices — strictly narrative distraction flavour.
+ * Compact incoming-only distraction toast queue (top-right edge).
+ * Zero reply buttons, max 2 visible at once so the playable world stays wide open.
  */
 export function NotificationFeed({ notifications }: Props) {
   if (notifications.length === 0) return null;
 
   return (
     <aside className="notif-feed" aria-live="polite" aria-label="Incoming distraction messages">
-      {notifications.map((n) => (
+      {notifications.slice(0, 2).map((n) => (
         <div key={n.id} className={`notif-card ${n.isBoss ? 'boss' : ''}`}>
-          <SenderBadge icon={n.senderIcon} color={n.senderColor} size={32} />
+          <SenderBadge icon={n.senderIcon} color={n.senderColor} size={26} />
           <div className="notif-body">
             <div className="notif-meta">
               <span className="notif-sender">{n.senderName}</span>
-              {n.groupName && <span className="notif-group">{n.groupName}</span>}
             </div>
             <div className="notif-text">{n.text}</div>
           </div>

@@ -40,7 +40,7 @@ function CharacterPreviewCanvas({ character, active }: CharacterPreviewCanvasPro
           speedBoostActive: false,
           hitFlash: false,
         },
-        2.05
+        1.82
       );
       raf = requestAnimationFrame(loop);
     };

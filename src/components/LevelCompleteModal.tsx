@@ -80,8 +80,8 @@ export function LevelCompleteModal({ result, onContinue, onReplay, onMainMenu }:
                 <Sparkles size={13} />
                 Run Recap
               </span>
-              <span className={`badge ${result.insightSource === 'gemini' ? 'badge-success' : 'badge-secondary'}`}>
-                {result.insightSource === 'gemini' ? 'Gemini Live' : 'Local Summary'}
+              <span className="badge badge-secondary">
+                Mission Summary
               </span>
             </div>
             {result.insightText}

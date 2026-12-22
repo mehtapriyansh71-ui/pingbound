@@ -1,11 +1,11 @@
-/* Compact Perimeter In-Game HUD & Incoming Notification Feed */
+/* Game-Grade Compact Perimeter HUD — Leaves Central 70%+ Unobstructed */
 
 .hud-layer {
   position: fixed;
   inset: 0;
   z-index: 10;
   pointer-events: none;
-  padding: 14px 16px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -19,117 +19,281 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
-.hud-card {
-  background: var(--bg-hud);
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  padding: 10px 14px;
-}
-
-/* Player Vital Cluster (Top Left) */
-.hud-vitals {
-  min-width: 240px;
-  max-width: 290px;
-}
-
-.hud-vitals-header {
+/* ---- Compact Hero Portrait + Slanted HP Bar (Top-Left) ---- */
+.hud-vitals-bar {
   display: flex;
   align-items: center;
+  gap: 9px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px 14px 14px 999px;
+  background: rgba(20, 26, 38, 0.80);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 250, 240, 0.18);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  color: #f6f2ea;
+  min-width: 210px;
+}
+
+[data-ui-theme='light'] .hud-vitals-bar,
+[data-ui-theme='light'] .hud-mission-strip,
+[data-ui-theme='light'] .hud-hotbar,
+[data-ui-theme='light'] .hud-minimap-wrap,
+[data-ui-theme='light'] .hud-util-btn,
+[data-ui-theme='light'] .notif-card {
+  background: rgba(252, 248, 238, 0.88);
+  border-color: rgba(27, 34, 48, 0.22);
+  color: #1b2230;
+  box-shadow: 0 4px 14px rgba(27, 34, 48, 0.16);
+}
+
+[data-ui-theme='light'] .hud-char-name,
+[data-ui-theme='light'] .hud-mission-name,
+[data-ui-theme='light'] .notif-sender {
+  color: #1b2230;
+}
+
+[data-ui-theme='light'] .hud-hp-num {
+  color: #c94429;
+}
+
+[data-ui-theme='light'] .hud-mission-obj,
+[data-ui-theme='light'] .hud-stat-chips,
+[data-ui-theme='light'] .hud-minimap-label,
+[data-ui-theme='light'] .notif-text {
+  color: #465066;
+}
+
+[data-ui-theme='light'] .hud-bar-shell {
+  background: rgba(27, 34, 48, 0.14);
+  border-color: rgba(27, 34, 48, 0.12);
+}
+
+[data-ui-theme='light'] .hud-counter-chip.gold {
+  background: rgba(217, 143, 0, 0.18);
+  color: #8f5c00;
+}
+
+[data-ui-theme='light'] .hud-counter-chip.wave {
+  background: rgba(27, 111, 128, 0.14);
+  color: #145866;
+}
+
+[data-ui-theme='light'] .hud-slot {
+  background: rgba(27, 34, 48, 0.06);
+  border-color: rgba(27, 34, 48, 0.2);
+  color: #1b2230;
+}
+
+[data-ui-theme='light'] .hud-slot.ready {
+  border-color: #1b6f80;
+}
+
+[data-ui-theme='light'] .hud-locked-pill {
+  background: rgba(27, 34, 48, 0.05);
+  border-color: rgba(27, 34, 48, 0.24);
+  color: #5b6478;
+}
+
+.hud-portrait-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 70%, rgba(244, 185, 66, 0.35), rgba(31, 122, 140, 0.45));
+  border: 2px solid #f4b942;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hud-portrait-canvas {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
+
+.hud-vitals-stack {
+  flex: 1;
+  min-width: 136px;
+}
+
+.hud-vitals-top {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 3px;
 }
 
 .hud-char-name {
   font-family: var(--font-display);
-  font-size: 0.96rem;
+  font-size: 0.86rem;
   font-weight: 700;
+  color: #fffdf8;
+  line-height: 1;
 }
 
-.bar-track {
-  position: relative;
+.hud-hp-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffd9a0;
+}
+
+.hud-bar-shell {
   width: 100%;
-  height: 11px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface-muted);
-  border: 1px solid var(--border-subtle);
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.bar-track + .bar-track {
-  margin-top: 5px;
-  height: 7px;
+.hud-bar-shell.shield {
+  height: 5px;
+  margin-top: 3px;
 }
 
-.bar-fill-hp {
+.hud-bar-shell.boss {
+  height: 10px;
+  margin-top: 4px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.hud-bar-hp {
   height: 100%;
-  background: linear-gradient(90deg, #E05336, #F08C2E);
-  transition: width 150ms ease-out;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, transparent 45%),
+    linear-gradient(90deg, #e85d3f, #f4b942);
+  transition: width 160ms ease-out;
 }
 
-.bar-fill-hp.low {
-  background: #C93A46;
+.hud-bar-hp.low {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, transparent 45%), #e63946;
 }
 
-.bar-fill-shield {
+.hud-bar-shield {
   height: 100%;
-  background: linear-gradient(90deg, #1B6F80, #3FD8C9);
-  transition: width 150ms ease-out;
+  background: linear-gradient(90deg, #2ec4b6, #9bf6ee);
+  transition: width 160ms ease-out;
 }
 
-.hud-meta-line {
+.hud-bar-boss {
+  height: 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 45%),
+    linear-gradient(90deg, #c93246, #ff6b4a);
+  transition: width 120ms ease-out;
+}
+
+.hud-stat-chips {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-/* Objective & Level Cluster (Top Center) */
-.hud-objective {
-  max-width: 390px;
-  text-align: center;
-}
-
-.hud-obj-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: 0.94rem;
-  font-weight: 700;
-}
-
-.hud-obj-desc {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin-top: 2px;
-}
-
-.hud-obj-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(246, 242, 234, 0.78);
 }
 
-/* Boss Bar */
-.hud-boss-wrap {
-  width: min(520px, calc(100vw - 40px));
+.hud-combo-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f4b942;
+  color: #181e2b;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+/* ---- Slim Mission Objective Ribbon (Top-Center, NO giant white card!) ---- */
+.hud-mission-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(20, 26, 38, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 250, 240, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+  color: #f6f2ea;
+  max-width: 540px;
+}
+
+.hud-lvl-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e85d3f;
+  color: #fffdf8;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.hud-mission-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-mission-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #fffdf8;
+}
+
+.hud-mission-sep {
+  opacity: 0.45;
+}
+
+.hud-mission-obj {
+  color: rgba(246, 242, 234, 0.85);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-mission-counters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.hud-counter-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.hud-counter-chip.gold {
+  background: rgba(244, 185, 66, 0.24);
+  color: #ffd978;
+}
+
+.hud-counter-chip.wave {
+  background: rgba(46, 196, 182, 0.22);
+  color: #84f2e8;
+}
+
+/* ---- Compact Boss Strip ---- */
+.hud-boss-strip {
+  width: min(480px, calc(100vw - 40px));
   margin: 8px auto 0;
-  background: var(--bg-hud);
-  border: 2px solid var(--danger);
-  border-radius: var(--radius-md);
-  padding: 8px 14px 10px;
-  box-shadow: var(--shadow-md);
+  padding: 7px 14px 9px;
+  border-radius: 14px;
+  background: rgba(24, 18, 28, 0.86);
+  backdrop-filter: blur(8px);
+  border: 2px solid #e63946;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  color: #fffdf8;
 }
 
 .hud-boss-top {
@@ -137,43 +301,55 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 5px;
 }
 
 .hud-boss-name {
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 0.94rem;
   font-weight: 700;
-  color: var(--danger);
+  color: #ff7a85;
 }
 
 .hud-boss-sub {
+  font-size: 0.68rem;
+  color: rgba(255, 250, 240, 0.65);
+  flex: 1;
+}
+
+.hud-boss-hp-num {
   font-size: 0.72rem;
-  color: var(--text-muted);
   font-weight: 700;
+  color: #ffd9a0;
 }
 
-.bar-fill-boss {
-  height: 100%;
-  background: linear-gradient(90deg, #C93A46, #E85D3F);
-  transition: width 120ms ease-out;
-}
-
-/* Top Right Controls + Location */
-.hud-right-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
+/* ---- Small Utility Icon Buttons (Top-Right) ---- */
 .hud-quick-btns {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
-/* Bottom Row: Abilities + Minimap */
+.hud-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(20, 26, 38, 0.76);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 250, 240, 0.18);
+  color: #fffdf8;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.hud-util-btn:hover {
+  background: rgba(232, 93, 63, 0.88);
+  border-color: #ffd9a0;
+  transform: translateY(-1px);
+}
+
+/* ---- Bottom Row: Compact Ability Hotbar + Sleek Minimap ---- */
 .hud-bottom-row {
   display: flex;
   align-items: flex-end;
@@ -181,135 +357,158 @@
   gap: 12px;
 }
 
-.ability-bar {
+.hud-hotbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--bg-hud);
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: rgba(20, 26, 38, 0.80);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 250, 240, 0.18);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.30);
 }
 
-.ability-slot {
+.hud-slot {
   position: relative;
-  width: 58px;
-  height: 58px;
-  border-radius: 14px;
-  background: var(--bg-surface-elevated);
-  border: 2px solid var(--border-strong);
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: #fffdf8;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   overflow: hidden;
-  transition: border-color var(--transition-fast), transform var(--transition-fast);
+  transition: transform 140ms ease, border-color 140ms ease;
 }
 
-.ability-slot.ready {
-  border-color: var(--secondary);
+.hud-slot.ready {
+  border-color: #48e0d2;
 }
 
-.ability-slot.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+.hud-slot.active {
+  border-color: #f4b942;
+  background: rgba(244, 185, 66, 0.18);
 }
 
-.ability-slot.locked {
-  opacity: 0.42;
-  border-style: dashed;
+.hud-slot:hover {
+  transform: translateY(-2px);
 }
 
-.ability-key {
+.hud-slot-key {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: var(--text-muted);
+  font-size: 0.56rem;
+  font-weight: 800;
+  opacity: 0.82;
 }
 
-.ability-cd-mask {
+.hud-slot-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(14, 18, 30, 0.72);
+  pointer-events: none;
+}
+
+.hud-slot-cd {
   position: absolute;
   inset: 0;
-  background: rgba(18, 22, 34, 0.68);
-  color: #fffdf8;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffd978;
+}
+
+.hud-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  color: rgba(255, 250, 240, 0.62);
+  font-size: 0.66rem;
   font-weight: 700;
 }
 
 .interact-prompt {
   align-self: center;
-  margin-bottom: 10px;
-  padding: 7px 16px;
+  margin-bottom: 6px;
+  padding: 6px 14px;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: #1b2230;
+  background: #f4b942;
+  color: #181e2b;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.88rem;
-  box-shadow: var(--shadow-md);
+  font-size: 0.84rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
-/* Minimap */
-.minimap-card {
-  padding: 6px;
-  background: var(--bg-hud);
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+/* ---- Sleek Compact Minimap ---- */
+.hud-minimap-wrap {
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(20, 26, 38, 0.80);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 250, 240, 0.20);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.30);
 }
 
-.minimap-canvas {
+.hud-minimap-canvas {
   display: block;
-  width: 186px;
-  height: 124px;
-  border-radius: 10px;
+  width: 156px;
+  height: 104px;
+  border-radius: 8px;
 }
 
-.minimap-caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 2px 0;
-  font-size: 0.68rem;
+.hud-minimap-label {
+  text-align: center;
+  padding: 3px 2px 1px;
+  font-size: 0.64rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: rgba(246, 242, 234, 0.78);
+  letter-spacing: 0.02em;
 }
 
-/* Incoming Notification Feed (Right edge, compact, NEVER covers player!) */
+/* ---- Compact Incoming Toast Notifications (Top-Right edge, max 2) ---- */
 .notif-feed {
   position: fixed;
-  top: 96px;
-  right: 16px;
+  top: 56px;
+  right: 14px;
   z-index: 12;
-  width: 268px;
+  width: 224px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
 }
 
 .notif-card {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 9px 11px;
-  border-radius: 14px;
-  background: var(--bg-hud);
-  border: 1.5px solid var(--border-strong);
-  border-left: 4px solid var(--primary);
-  box-shadow: var(--shadow-md);
-  animation: slideInNotif 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(22, 28, 42, 0.84);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 250, 240, 0.16);
+  border-left: 3.5px solid #e85d3f;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.26);
+  color: #f6f2ea;
+  animation: slideInNotif 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .notif-card.boss {
-  border-color: var(--danger);
-  border-left-width: 5px;
+  border-color: #e63946;
+  border-left-width: 4px;
 }
 
 .notif-body {
@@ -321,54 +520,44 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
 }
 
 .notif-sender {
   font-family: var(--font-display);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.notif-group {
-  font-size: 0.64rem;
-  font-weight: 700;
-  color: var(--secondary);
-  text-transform: uppercase;
+  color: #fffdf8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .notif-text {
-  font-size: 0.78rem;
-  line-height: 1.32;
-  color: var(--text-secondary);
-  margin-top: 2px;
+  font-size: 0.70rem;
+  line-height: 1.28;
+  color: rgba(246, 242, 234, 0.82);
+  margin-top: 1px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @keyframes slideInNotif {
-  from { opacity: 0; transform: translateX(22px); }
+  from { opacity: 0; transform: translateX(18px); }
   to { opacity: 1; transform: translateX(0); }
 }
 
-@media (max-width: 820px) {
-  .hud-objective {
+@media (max-width: 880px) {
+  .hud-mission-strip {
     display: none;
   }
   .notif-feed {
-    width: 215px;
+    width: 196px;
   }
-  .minimap-canvas {
-    width: 138px;
-    height: 92px;
-  }
-  .ability-slot {
-    width: 48px;
-    height: 48px;
+  .hud-minimap-canvas {
+    width: 120px;
+    height: 80px;
   }
 }

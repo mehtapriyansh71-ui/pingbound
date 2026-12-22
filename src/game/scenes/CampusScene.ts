@@ -193,9 +193,12 @@ interface FloatingText {
 }
 
 interface AmbientTree {
-  crown: Phaser.GameObjects.Graphics;
+  crown: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
   baseX: number;
   baseY: number;
+  baseAngle: number;
+  variant: number;
   phase: number;
 }
 
@@ -294,6 +297,8 @@ export class CampusScene extends Phaser.Scene {
   private oneShotTimer = 0;
   private oneShotDuration = 0.25;
   private hitStopTimer = 0;
+  private attackComboStep = 0;
+  private lastAttackAt = 0;
   private shakeTime = 0;
   private shakePower = 0;
 
@@ -344,6 +349,14 @@ export class CampusScene extends Phaser.Scene {
     color: number;
     size: number;
   }> = [];
+  private pulseRings: Array<{
+    x: number;
+    y: number;
+    maxRadius: number;
+    life: number;
+    maxLife: number;
+    color: number;
+  }> = [];
 
   // Mission progression
   private phase: HudSnapshot['phase'] = 'collect';
@@ -377,8 +390,23 @@ export class CampusScene extends Phaser.Scene {
     this.callbacks = callbacks;
   }
 
+  preload(): void {
+    // Load cohesive studio-illustrated campus art pack from local public/assets/campus/
+    this.load.image('art_grass_tile', '/assets/campus/grass_tile.png');
+    this.load.image('art_plaza_tile', '/assets/campus/plaza_tile.png');
+    this.load.image('art_asphalt_tile', '/assets/campus/asphalt_tile.png');
+    this.load.image('art_fountain', '/assets/campus/fountain.png');
+    this.load.image('art_tree_oak', '/assets/campus/tree_oak.png');
+    this.load.image('art_bldg_library', '/assets/campus/library.png');
+    this.load.image('art_bldg_hostel', '/assets/campus/hostel.png');
+    this.load.image('art_bldg_classroom', '/assets/campus/classroom.png');
+    this.load.image('art_bldg_lab', '/assets/campus/lab.png');
+    this.load.image('art_bldg_cafeteria', '/assets/campus/cafeteria.png');
+    this.load.image('art_bldg_pavilion', '/assets/campus/pavilion.png');
+  }
+
   create(): void {
-    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.cameras.main.setBounds(42, 42, WORLD_WIDTH - 84, WORLD_HEIGHT - 84);
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
     // Prevent browser scrolling on arrow keys & Space
@@ -419,16 +447,16 @@ export class CampusScene extends Phaser.Scene {
 
     // Player live CanvasTexture
     this.playerCanvas = document.createElement('canvas');
-    this.playerCanvas.width = 140;
-    this.playerCanvas.height = 140;
+    this.playerCanvas.width = 176;
+    this.playerCanvas.height = 176;
     this.playerCtx = this.playerCanvas.getContext('2d')!;
     if (this.textures.exists(PLAYER_TEX_KEY)) this.textures.remove(PLAYER_TEX_KEY);
     this.textures.addCanvas(PLAYER_TEX_KEY, this.playerCanvas);
     this.playerImage = this.add
       .image(this.playerX, this.playerY, PLAYER_TEX_KEY)
       .setOrigin(0.5, 0.84)
-      .setDisplaySize(86, 86)
-      .setDepth(this.playerY);
+      .setDisplaySize(108, 108)
+      .setDepth(Math.max(100, this.playerY));
 
     // Shared dynamic FX & night firefly layers
     this.fxGfx = this.add.graphics().setDepth(2200);
@@ -484,12 +512,32 @@ export class CampusScene extends Phaser.Scene {
     });
   }
 
+  private getImg(key: string): HTMLImageElement | null {
+    if (!this.textures.exists(key)) return null;
+    const src = this.textures.get(key).getSourceImage();
+    return src instanceof HTMLImageElement ? src : null;
+  }
+
   private bakeCampusTextures(): void {
+    const assets = {
+      grassTile: this.getImg('art_grass_tile'),
+      plazaTile: this.getImg('art_plaza_tile'),
+      asphaltTile: this.getImg('art_asphalt_tile'),
+      fountain: this.getImg('art_fountain'),
+      buildings: {
+        library: this.getImg('art_bldg_library'),
+        hostel: this.getImg('art_bldg_hostel'),
+        classroom: this.getImg('art_bldg_classroom'),
+        lab: this.getImg('art_bldg_lab'),
+        cafeteria: this.getImg('art_bldg_cafeteria'),
+        pavilion: this.getImg('art_bldg_pavilion'),
+      },
+    };
     if (!this.textures.exists(this.dayTexKey)) {
-      this.textures.addCanvas(this.dayTexKey, renderCampusBaseCanvas('day'));
+      this.textures.addCanvas(this.dayTexKey, renderCampusBaseCanvas('day', assets));
     }
     if (!this.textures.exists(this.nightTexKey)) {
-      this.textures.addCanvas(this.nightTexKey, renderCampusBaseCanvas('night'));
+      this.textures.addCanvas(this.nightTexKey, renderCampusBaseCanvas('night', assets));
     }
   }
 
@@ -506,8 +554,8 @@ export class CampusScene extends Phaser.Scene {
     for (const type of types) {
       const key = `enemy_${type}`;
       if (this.textures.exists(key)) continue;
-      const frameSize = 84;
-      const frames = 4;
+      const frameSize = 128;
+      const frames = 10;
       const sheet = document.createElement('canvas');
       sheet.width = frameSize * frames;
       sheet.height = frameSize;
@@ -515,7 +563,8 @@ export class CampusScene extends Phaser.Scene {
       for (let i = 0; i < frames; i++) {
         ctx.save();
         ctx.translate(i * frameSize, 0);
-        drawEnemyFrame(ctx, frameSize, type, (i / frames) * Math.PI * 0.85, false, false);
+        // Full 0..2*PI cyclic progression so every frame is a distinct pose!
+        drawEnemyFrame(ctx, frameSize, type, (i / frames) * Math.PI * 2, false, false);
         ctx.restore();
       }
       const tex = this.textures.addCanvas(key, sheet);
@@ -528,15 +577,28 @@ export class CampusScene extends Phaser.Scene {
   }
 
   private buildAmbientWorld(): void {
-    // Swaying trees
+    // Lush hand-painted Ghibli oak trees with organic scale/flip/tint variation
     for (const p of PROPS) {
       if (p.kind === 'tree') {
-        const crown = this.add.graphics().setPosition(p.x, p.y).setDepth(p.y + 18);
-        this.drawTree(crown, p.variant ?? 0, this.timeOfDay === 'night');
+        const v = p.variant ?? 0;
+        const size = v === 0 ? 156 : v === 1 ? 142 : 168;
+        const shadow = this.add
+          .ellipse(p.x + 12, p.y + 8, size * 0.62, size * 0.24, 0x101824, this.timeOfDay === 'night' ? 0.42 : 0.24)
+          .setDepth(4);
+        const crown = this.add
+          .image(p.x, p.y + 10, 'art_tree_oak')
+          .setOrigin(0.5, 0.90)
+          .setDisplaySize(size, size * 0.98)
+          .setFlipX(v === 1)
+          .setDepth(p.y + 18);
+        this.applyTreeTint(crown, v, this.timeOfDay === 'night');
         this.ambientTrees.push({
           crown,
+          shadow,
           baseX: p.x,
-          baseY: p.y,
+          baseY: p.y + 10,
+          baseAngle: (v - 1) * 1.4,
+          variant: v,
           phase: Math.random() * Math.PI * 2,
         });
       } else if (p.kind === 'flag') {
@@ -579,34 +641,16 @@ export class CampusScene extends Phaser.Scene {
     }
   }
 
-  private drawTree(g: Phaser.GameObjects.Graphics, variant: number, isNight: boolean): void {
-    g.clear();
-    // Soft ground shadow
-    g.fillStyle(0x16202e, isNight ? 0.36 : 0.2);
-    g.fillEllipse(8, 12, 66, 26);
-    // Trunk
-    g.fillStyle(isNight ? 0x453226 : 0x6f4a2e, 1);
-    g.fillRoundedRect(-8, -14, 16, 26, 4);
-    g.lineStyle(2.5, 0x1b2230, 1);
-    g.strokeRoundedRect(-8, -14, 16, 26, 4);
-    // Layered canopy
-    const greensDay = [0x3d8a4b, 0x4b9c54, 0x357c58];
-    const greensNight = [0x1b4238, 0x224c40, 0x183a34];
-    const hiDay = [0x65b864, 0x76c76d, 0x52a371];
-    const hiNight = [0x295e50, 0x316b59, 0x245246];
-    const base = isNight ? greensNight[variant % 3] : greensDay[variant % 3];
-    const hi = isNight ? hiNight[variant % 3] : hiDay[variant % 3];
-
-    g.fillStyle(base, 1);
-    g.fillCircle(0, -34, 34);
-    g.fillCircle(-20, -24, 22);
-    g.fillCircle(20, -24, 22);
-    g.lineStyle(2.6, 0x1b2230, 1);
-    g.strokeCircle(0, -34, 34);
-
-    g.fillStyle(hi, 1);
-    g.fillCircle(-9, -42, 18);
-    g.fillCircle(10, -38, 14);
+  private applyTreeTint(img: Phaser.GameObjects.Image, variant: number, isNight: boolean): void {
+    if (isNight) {
+      img.setTint(variant % 3 === 2 ? 0x5c7c94 : 0x4e6c85);
+    } else if (variant % 3 === 1) {
+      img.setTint(0xf2ffe0); // Sunlit warm lime-emerald
+    } else if (variant % 3 === 2) {
+      img.setTint(0xfff0d2); // Golden afternoon warmth
+    } else {
+      img.clearTint();
+    }
   }
 
   public setPreferences(opts: {
@@ -633,8 +677,9 @@ export class CampusScene extends Phaser.Scene {
     if (this.groundImage) {
       this.groundImage.setTexture(tod === 'night' ? this.nightTexKey : this.dayTexKey);
     }
-    for (let i = 0; i < this.ambientTrees.length; i++) {
-      this.drawTree(this.ambientTrees[i].crown, i % 3, tod === 'night');
+    for (const tree of this.ambientTrees) {
+      this.applyTreeTint(tree.crown, tree.variant, tod === 'night');
+      tree.shadow.setAlpha(tod === 'night' ? 0.42 : 0.24);
     }
     for (const c of this.clouds) {
       c.gfx.setVisible(tod === 'day');
@@ -651,6 +696,7 @@ export class CampusScene extends Phaser.Scene {
     this.deliveryLabel.setVisible(false);
     this.applyTimeOfDay(this.resolveTimeOfDay());
     this.cameras.main.stopFollow();
+    this.cameras.main.setZoom(0.84);
     this.cameras.main.centerOn(FOUNTAIN_CENTER.x, FOUNTAIN_CENTER.y);
     AudioManager.setMood('menu');
   }
@@ -721,7 +767,7 @@ export class CampusScene extends Phaser.Scene {
     this.collectiblesGathered = 0;
     this.waveCurrent = 0;
     this.waveTotal = opts.mission.wavesBeforeBoss;
-    this.waveSpawnDelay = 1.8;
+    this.waveSpawnDelay = opts.mission.levelNumber === 1 ? 3.8 : 2.6;
     this.enemiesDefeated = 0;
     this.score = 0;
     this.focusSparks = 0;
@@ -745,6 +791,7 @@ export class CampusScene extends Phaser.Scene {
     };
 
     this.playerImage.setPosition(this.playerX, this.playerY).setVisible(true);
+    this.cameras.main.setZoom(0.90);
     this.cameras.main.centerOn(this.playerX, this.playerY);
     this.cameras.main.startFollow(this.playerImage, true, 0.1, 0.1);
 
@@ -837,6 +884,7 @@ export class CampusScene extends Phaser.Scene {
     this.floatingTexts = [];
 
     this.particles = [];
+    this.pulseRings = [];
     if (this.fxGfx) this.fxGfx.clear();
   }
 
@@ -1017,10 +1065,10 @@ export class CampusScene extends Phaser.Scene {
     this.fountainGfx.fillStyle(0xdcf6ff, 0.75);
     this.fountainGfx.fillCircle(FOUNTAIN_CENTER.x, FOUNTAIN_CENTER.y, 5 + Math.sin(t * 7) * 2);
 
-    // Subtle tree canopy wind sway
+    // Subtle breeze sway on oak tree canopies
     if (!this.reducedMotion) {
       for (const tree of this.ambientTrees) {
-        tree.crown.x = tree.baseX + Math.sin(t * 1.4 + tree.phase) * 2.2;
+        tree.crown.setAngle(tree.baseAngle + Math.sin(t * 1.15 + tree.phase) * 1.35);
       }
     }
 
@@ -1050,22 +1098,36 @@ export class CampusScene extends Phaser.Scene {
       );
     }
 
-    // Safe background strolling students
+    // Safe background strolling students with articulated legs, backpacks & hair
     for (const n of this.ambientNpcs) {
       n.x += n.dir * n.speed * dt;
       if (n.x < n.minX) n.dir = 1;
       if (n.x > n.maxX) n.dir = -1;
       n.gfx.setPosition(n.x, n.y).setDepth(n.y);
       n.gfx.clear();
-      const bob = Math.abs(Math.sin(t * 6 + n.phase)) * 2.2;
-      n.gfx.fillStyle(0x16202e, 0.22);
-      n.gfx.fillEllipse(0, 6, 18, 6);
+      const stride = Math.sin(t * 6.5 + n.phase);
+      const bob = Math.abs(stride) * 2.1;
+      // Ground shadow
+      n.gfx.fillStyle(0x16202e, 0.24);
+      n.gfx.fillEllipse(0, 8, 20, 6.5);
+      // Animated legs
+      n.gfx.fillStyle(0x283244, 1);
+      n.gfx.fillRoundedRect(-5, -1 + stride * 2.5, 4.2, 8, 2);
+      n.gfx.fillRoundedRect(0.8, -1 - stride * 2.5, 4.2, 8, 2);
+      // Mini backpack behind directional side
+      n.gfx.fillStyle(0x6e4a2e, 1);
+      n.gfx.fillRoundedRect(n.dir > 0 ? -10 : 4, -15 - bob, 6, 11, 2.5);
+      // Torso jacket
       n.gfx.fillStyle(n.shirt, 1);
-      n.gfx.fillRoundedRect(-7, -14 - bob, 14, 16, 4);
-      n.gfx.fillStyle(0xf2c39f, 1);
-      n.gfx.fillCircle(0, -21 - bob, 7);
+      n.gfx.fillRoundedRect(-7, -16 - bob, 14, 16, 4.5);
       n.gfx.lineStyle(1.6, 0x1b2230, 1);
-      n.gfx.strokeCircle(0, -21 - bob, 7);
+      n.gfx.strokeRoundedRect(-7, -16 - bob, 14, 16, 4.5);
+      // Head + hair cap
+      n.gfx.fillStyle(0xf2c39f, 1);
+      n.gfx.fillCircle(0, -23 - bob, 7.2);
+      n.gfx.strokeCircle(0, -23 - bob, 7.2);
+      n.gfx.fillStyle(0x2a2633, 1);
+      n.gfx.fillEllipse(0, -26.5 - bob, 13, 6.5);
     }
 
     // Clouds (day)
@@ -1097,15 +1159,24 @@ export class CampusScene extends Phaser.Scene {
       }
     }
 
-    // Night fireflies / atmospheric particles
+    // Ambient floating fireflies (night) & drifting golden leaf/blossom petals (day)!
     this.nightFirefliesGfx.clear();
-    if (isNight && !this.reducedMotion) {
-      for (let i = 0; i < 24; i++) {
-        const fx = ((i * 223 + t * (10 + (i % 5) * 3)) % (WORLD_WIDTH - 120)) + 60;
-        const fy = ((i * 179 + Math.sin(t * 1.3 + i) * 28) % (WORLD_HEIGHT - 120)) + 60;
-        const a = 0.25 + 0.5 * Math.abs(Math.sin(t * 2.2 + i));
-        this.nightFirefliesGfx.fillStyle(i % 2 === 0 ? 0xffe48f : 0x7ff0e6, a);
-        this.nightFirefliesGfx.fillCircle(fx, fy, 2.6);
+    if (!this.reducedMotion) {
+      if (isNight) {
+        for (let i = 0; i < 28; i++) {
+          const fx = ((i * 223 + t * (10 + (i % 5) * 3)) % (WORLD_WIDTH - 120)) + 60;
+          const fy = ((i * 179 + Math.sin(t * 1.3 + i) * 28) % (WORLD_HEIGHT - 120)) + 60;
+          const a = 0.25 + 0.55 * Math.abs(Math.sin(t * 2.2 + i));
+          this.nightFirefliesGfx.fillStyle(i % 2 === 0 ? 0xffe48f : 0x7ff0e6, a);
+          this.nightFirefliesGfx.fillCircle(fx, fy, 3.0);
+        }
+      } else {
+        for (let i = 0; i < 22; i++) {
+          const px = ((i * 263 + t * (22 + (i % 4) * 5)) % (WORLD_WIDTH - 100)) + 50;
+          const py = ((i * 191 + t * (12 + (i % 3) * 4) + Math.sin(t * 1.8 + i) * 18) % (WORLD_HEIGHT - 100)) + 50;
+          this.nightFirefliesGfx.fillStyle(i % 3 === 0 ? 0xffc6d6 : i % 3 === 1 ? 0xfff3b0 : 0xa5e89a, 0.72);
+          this.nightFirefliesGfx.fillEllipse(px, py, 7, 3.5);
+        }
       }
     }
   }
@@ -1207,7 +1278,7 @@ export class CampusScene extends Phaser.Scene {
     const nextY = this.playerY + this.playerVy * dt;
     if (!isPointBlocked(this.playerX, nextY, PLAYER_RADIUS)) this.playerY = nextY;
 
-    this.playerImage.setPosition(this.playerX, this.playerY).setDepth(this.playerY);
+    this.playerImage.setPosition(this.playerX, this.playerY).setDepth(Math.max(100, this.playerY));
 
     // Basic Attack (Focus Bolt): mouse left-click OR keyboard J
     const firingMouse = this.mouseDown;
@@ -1254,21 +1325,101 @@ export class CampusScene extends Phaser.Scene {
   }
 
   private fireFocusBolt(angle: number): void {
-    const rateScale = this.flowStateTimer > 0 ? 0.62 : 1;
-    this.cooldowns.focus_bolt = ABILITY_META.focus_bolt.cooldownMs * rateScale;
-    const baseDmg = this.upgrade === 'deep_focus' ? 1.25 : 1;
-    const speed = 560;
-    const sx = this.playerX + Math.cos(angle) * 24;
-    const sy = this.playerY - 26 + Math.sin(angle) * 18;
-    const color = this.character === 'boy' ? 0x3fd8c9 : 0xf4b942;
+    const now = this.simTime;
+    if (now - this.lastAttackAt > 1.15) this.attackComboStep = 0;
+    const step = this.attackComboStep;
+    this.attackComboStep = (this.attackComboStep + 1) % 3;
+    this.lastAttackAt = now;
 
-    const gfx = this.add.graphics().setDepth(2100);
-    gfx.fillStyle(color, 1);
-    gfx.fillCircle(0, 0, 8);
-    gfx.lineStyle(2.5, 0x1b2230, 1);
-    gfx.strokeCircle(0, 0, 8);
-    gfx.fillStyle(0xffffff, 0.9);
-    gfx.fillCircle(-2, -2, 3);
+    const rateScale = this.flowStateTimer > 0 ? 0.62 : 1;
+    this.cooldowns.focus_bolt = ABILITY_META.focus_bolt.cooldownMs * rateScale * (step === 2 ? 1.12 : 1);
+    const baseDmg = (this.upgrade === 'deep_focus' ? 1.25 : 1) * (step === 2 ? 1.35 : 1);
+    const speed = step === 2 ? 660 : 590;
+    const sx = this.playerX + Math.cos(angle) * 28;
+    const sy = this.playerY - 28 + Math.sin(angle) * 20;
+    const primary = this.character === 'boy' ? 0x2ec4b6 : 0xf4b942;
+    const accent = this.character === 'boy' ? 0xfffdf6 : 0xe0527b;
+
+    const gfx = this.add.graphics().setDepth(2150);
+
+    // Sweeping close-range stylus ink-slash arc right in front of the player!
+    if (step === 0 || step === 1) {
+      const swing = this.add.graphics().setDepth(2140);
+      const dir = step === 0 ? 1 : -1;
+      swing.lineStyle(7, primary, 0.92);
+      swing.beginPath();
+      swing.arc(
+        this.playerX + Math.cos(angle) * 14,
+        this.playerY - 28 + Math.sin(angle) * 12,
+        42,
+        angle - 0.72 * dir,
+        angle + 0.52 * dir,
+        dir < 0
+      );
+      swing.strokePath();
+      swing.lineStyle(2.5, 0xffffff, 0.95);
+      swing.strokePath();
+      this.tweens.add({
+        targets: swing,
+        alpha: 0,
+        scaleX: 1.18,
+        scaleY: 1.18,
+        duration: 145,
+        onComplete: () => swing.destroy(),
+      });
+
+      // Tapered directional ink-slash wave projectile (NO generic circles!)
+      gfx.fillStyle(primary, 0.95);
+      gfx.beginPath();
+      gfx.moveTo(18, 0);
+      gfx.lineTo(-4, -13 * dir);
+      gfx.lineTo(2, 0);
+      gfx.lineTo(-4, 13 * dir);
+      gfx.closePath();
+      gfx.fillPath();
+      gfx.lineStyle(2.2, 0x1a202e, 1);
+      gfx.strokePath();
+      // Inner sharp white ink edge
+      gfx.fillStyle(0xffffff, 0.9);
+      gfx.beginPath();
+      gfx.moveTo(14, 0);
+      gfx.lineTo(0, -6 * dir);
+      gfx.lineTo(3, 0);
+      gfx.closePath();
+      gfx.fillPath();
+      // Trailing ink wisp
+      gfx.lineStyle(2.5, primary, 0.55);
+      gfx.lineBetween(-2, 0, -18, 0);
+    } else {
+      // Attack 3 — FOCUS THRUST: Folded Origami Paper-Plane Dart!
+      gfx.fillStyle(0xfffdf6, 1);
+      gfx.beginPath();
+      gfx.moveTo(20, 0);
+      gfx.lineTo(-14, -12);
+      gfx.lineTo(-7, 0);
+      gfx.lineTo(-14, 12);
+      gfx.closePath();
+      gfx.fillPath();
+      gfx.lineStyle(2.2, 0x1a202e, 1);
+      gfx.strokePath();
+      // Shaded lower wing fold + accent stripe
+      gfx.fillStyle(accent, 0.9);
+      gfx.beginPath();
+      gfx.moveTo(18, 0);
+      gfx.lineTo(-12, 10);
+      gfx.lineTo(-7, 0);
+      gfx.closePath();
+      gfx.fillPath();
+      gfx.lineStyle(1.6, primary, 1);
+      gfx.lineBetween(18, 0, -8, 0);
+      // Slipstream ribbon lines behind dart
+      gfx.lineStyle(2, primary, 0.5);
+      gfx.lineBetween(-15, -4, -29, -4);
+      gfx.lineBetween(-15, 4, -26, 4);
+      this.spawnBurst(sx, sy, 0xfffdf6, 4);
+    }
+
+    gfx.setRotation(angle);
     gfx.setPosition(sx, sy);
 
     this.projectiles.push({
@@ -1277,18 +1428,18 @@ export class CampusScene extends Phaser.Scene {
       y: sy,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      radius: 9,
+      radius: step === 2 ? 12 : 10,
       fromPlayer: true,
       damage: baseDmg,
-      life: 1.15,
-      color,
+      life: 1.05,
+      color: primary,
       attackerId: 'player',
       attackerType: 'ping_sprite',
       isBoss: false,
     });
 
     if (this.oneShotAnim !== 'dash') {
-      this.triggerOneShot('attack', 0.22);
+      this.triggerOneShot('attack', step === 2 ? 0.28 : 0.22);
     }
     AudioManager.playShoot();
   }
@@ -1414,7 +1565,7 @@ export class CampusScene extends Phaser.Scene {
         speedBoostActive: this.speedBoostTimer > 0,
         hitFlash: this.hitFlashTimer > 0,
       },
-      1.25
+      1.56
     );
     const tex = this.textures.get(PLAYER_TEX_KEY) as Phaser.Textures.CanvasTexture;
     tex.refresh();
@@ -1559,8 +1710,9 @@ export class CampusScene extends Phaser.Scene {
     );
 
     // Choose multiple street spawn zones that are safely away from player
+    const minDist = this.mission.levelNumber === 1 && this.waveCurrent === 1 ? 340 : 280;
     const validZones = SPAWN_ZONES.filter(
-      (z) => Math.hypot(z.x - this.playerX, z.y - this.playerY) > 260
+      (z) => Math.hypot(z.x - this.playerX, z.y - this.playerY) > minDist
     );
     const pool = validZones.length >= 2 ? validZones : SPAWN_ZONES;
 
@@ -1828,8 +1980,14 @@ export class CampusScene extends Phaser.Scene {
       const nyPos = e.y + e.vy * dt;
       if (!isPointBlocked(e.x, nyPos, e.radius * 0.7)) e.y = nyPos;
 
-      // Animate crisp sprite sheet frame
-      const newFrame = Math.floor(e.animTime * 8) % 4;
+      // Animate crisp 10-frame cyclic sprite sheet with enemy-specific tempo
+      const fps =
+        e.type === 'ping_sprite' || e.type === 'fomo_runner'
+          ? 14
+          : e.type === 'scroll_slime' || e.type === 'fomo_beast'
+            ? 8
+            : 10;
+      const newFrame = Math.floor(e.animTime * fps) % 10;
       if (newFrame !== e.frameIdx) {
         e.frameIdx = newFrame;
         e.sprite.setFrame(String(newFrame));
@@ -1928,14 +2086,14 @@ export class CampusScene extends Phaser.Scene {
     by = Phaser.Math.Clamp(by, 420, WORLD_HEIGHT - 220);
 
     const canvas = document.createElement('canvas');
-    canvas.width = 220;
-    canvas.height = 220;
+    canvas.width = 280;
+    canvas.height = 280;
     const ctx = canvas.getContext('2d')!;
     if (this.textures.exists(BOSS_TEX_KEY)) this.textures.remove(BOSS_TEX_KEY);
     this.textures.addCanvas(BOSS_TEX_KEY, canvas);
     const image = this.add
       .image(bx, by, BOSS_TEX_KEY)
-      .setDisplaySize(168, 168)
+      .setDisplaySize(184, 184)
       .setDepth(by);
 
     const bossMsg = pickBossMessage(this.mission.bossId, id);
@@ -2293,11 +2451,65 @@ export class CampusScene extends Phaser.Scene {
     isBoss: boolean,
     message: IncomingMessage
   ): void {
-    const gfx = this.add.graphics().setDepth(2100);
-    gfx.fillStyle(color, 1);
-    gfx.fillCircle(0, 0, isBoss ? 10 : 7.5);
-    gfx.lineStyle(2.2, 0x1b2230, 1);
-    gfx.strokeCircle(0, 0, isBoss ? 10 : 7.5);
+    const gfx = this.add.graphics().setDepth(2120);
+    const angle = Math.atan2(dirY, dirX);
+    gfx.lineStyle(2.0, 0x181e2b, 1);
+
+    if (attackerType === 'cancelled_trip') {
+      // Flying perforated boarding-pass ticket blade!
+      gfx.fillStyle(0xfaf3e3, 1);
+      gfx.fillRoundedRect(-15, -8, 30, 16, 3);
+      gfx.strokeRoundedRect(-15, -8, 30, 16, 3);
+      gfx.fillStyle(0x1f9d8f, 1);
+      gfx.fillRect(-13, -6, 10, 12);
+      gfx.fillStyle(0xe85d3f, 1);
+      gfx.fillRect(1, -4, 10, 3);
+      gfx.fillRect(1, 2, 7, 3);
+    } else if (attackerType === 'notification_overlord' || attackerType === 'ping_swarm_captain') {
+      // Razor sweeping crimson/gold notification panel blade!
+      gfx.fillStyle(color, 1);
+      gfx.beginPath();
+      gfx.moveTo(16, 0);
+      gfx.lineTo(-4, -10);
+      gfx.lineTo(-14, -7);
+      gfx.lineTo(-14, 7);
+      gfx.lineTo(-4, 10);
+      gfx.closePath();
+      gfx.fillPath();
+      gfx.strokePath();
+      gfx.fillStyle(0xfffdf8, 0.92);
+      gfx.fillRect(-9, -3, 12, 6);
+    } else if (attackerType === 'group_chat_gremlin' || attackerType === 'group_chat_hydra' || attackerType === 'group_chat_hydra_boss') {
+      // Spinning mini message-bubble card!
+      gfx.fillStyle(color, 1);
+      gfx.fillRoundedRect(-12, -8, 24, 16, 5);
+      gfx.strokeRoundedRect(-12, -8, 24, 16, 5);
+      gfx.fillStyle(0xffffff, 0.9);
+      gfx.fillRect(-7, -3.5, 14, 2.5);
+      gfx.fillRect(-7, 1.5, 9, 2.5);
+    } else if (attackerType === 'scroll_slime' || attackerType === 'scroll_slime_king') {
+      // Elongated reel-ribbon strip!
+      gfx.fillStyle(color, 1);
+      gfx.fillRoundedRect(-14, -6, 28, 12, 6);
+      gfx.strokeRoundedRect(-14, -6, 28, 12, 6);
+      gfx.fillStyle(0x43e0c6, 0.95);
+      gfx.fillTriangle(-3, -3.5, -3, 3.5, 5, 0);
+    } else {
+      // Ping Sprite / Heartbound directional alert chevron dart!
+      gfx.fillStyle(color, 1);
+      gfx.beginPath();
+      gfx.moveTo(12, 0);
+      gfx.lineTo(-9, -8);
+      gfx.lineTo(-4, 0);
+      gfx.lineTo(-9, 8);
+      gfx.closePath();
+      gfx.fillPath();
+      gfx.strokePath();
+      gfx.fillStyle(0xfffdf8, 0.85);
+      gfx.fillRect(-2, -1.8, 7, 3.6);
+    }
+
+    gfx.setRotation(angle);
     gfx.setPosition(x, y);
 
     this.projectiles.push({
@@ -2306,7 +2518,7 @@ export class CampusScene extends Phaser.Scene {
       y,
       vx: dirX * speed,
       vy: dirY * speed,
-      radius: isBoss ? 11 : 8,
+      radius: isBoss ? 12 : 9,
       fromPlayer: false,
       damage,
       life: 3.2,
@@ -2439,10 +2651,25 @@ export class CampusScene extends Phaser.Scene {
         h.gfx.strokeCircle(h.x, h.y, h.radius);
       } else if (h.kind === 'time_bubble') {
         const a = Math.min(0.32, h.timer * 0.2);
-        h.gfx.fillStyle(0x3fd8c9, a * 0.7);
+        h.gfx.fillStyle(0x3fd8c9, a * 0.55);
         h.gfx.fillCircle(h.x, h.y, h.radius);
-        h.gfx.lineStyle(3, 0x1f7a8c, a + 0.45);
+        h.gfx.lineStyle(3.5, 0x1f7a8c, a + 0.5);
         h.gfx.strokeCircle(h.x, h.y, h.radius);
+        h.gfx.lineStyle(1.6, 0x9ef7ee, a + 0.25);
+        h.gfx.strokeCircle(h.x, h.y, h.radius * 0.86);
+        // Subtle sweeping clock hand & cardinal ticks
+        for (let k = 0; k < 4; k++) {
+          const ka = (k * Math.PI) / 2;
+          h.gfx.lineBetween(
+            h.x + Math.cos(ka) * (h.radius - 14),
+            h.y + Math.sin(ka) * (h.radius - 14),
+            h.x + Math.cos(ka) * h.radius,
+            h.y + Math.sin(ka) * h.radius
+          );
+        }
+        const handA = this.simTime * 1.6;
+        h.gfx.lineStyle(2.5, 0xffffff, a + 0.2);
+        h.gfx.lineBetween(h.x, h.y, h.x + Math.cos(handA) * (h.radius * 0.45), h.y + Math.sin(handA) * (h.radius * 0.45));
       } else if (h.kind === 'boss_blast') {
         const prog = 1 - Math.max(0, h.timer / h.maxTimer);
         h.gfx.fillStyle(0xd64550, 0.14 + prog * 0.25);
@@ -2491,7 +2718,7 @@ export class CampusScene extends Phaser.Scene {
       this.damageTaken += remaining;
       this.combo = 0;
       this.hitFlashTimer = 0.22;
-      this.invulnTimer = 0.85;
+      this.invulnTimer = 1.1;
       this.triggerOneShot('hit', 0.25);
       this.shake(6, 0.16);
       AudioManager.playPlayerHurt();
@@ -2555,6 +2782,15 @@ export class CampusScene extends Phaser.Scene {
   }
 
   private spawnRingEffect(x: number, y: number, radius: number, color: number): void {
+    // Crisp expanding translucent shockwave ring + radiating energy sparks
+    this.pulseRings.push({
+      x,
+      y,
+      maxRadius: radius,
+      life: 0.34,
+      maxLife: 0.34,
+      color,
+    });
     for (let i = 0; i < 18; i++) {
       const a = (i * Math.PI * 2) / 18;
       this.particles.push({
@@ -2589,6 +2825,22 @@ export class CampusScene extends Phaser.Scene {
 
   private updateParticles(dt: number): void {
     this.fxGfx.clear();
+    // Draw expanding shockwave rings first
+    for (let i = this.pulseRings.length - 1; i >= 0; i--) {
+      const rg = this.pulseRings[i];
+      rg.life -= dt;
+      if (rg.life <= 0) {
+        this.pulseRings.splice(i, 1);
+        continue;
+      }
+      const p = 1 - rg.life / rg.maxLife;
+      const eased = 1 - Math.pow(1 - p, 2);
+      const alpha = (1 - p) * 0.85;
+      this.fxGfx.lineStyle(5 * (1 - p) + 1.5, rg.color, alpha);
+      this.fxGfx.strokeCircle(rg.x, rg.y, 18 + (rg.maxRadius - 18) * eased);
+      this.fxGfx.fillStyle(rg.color, alpha * 0.14);
+      this.fxGfx.fillCircle(rg.x, rg.y, 18 + (rg.maxRadius - 18) * eased);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.life -= dt;

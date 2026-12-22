@@ -209,28 +209,29 @@ export const FOUNTAIN_CENTER = { x: 1200, y: 795, radius: 68 };
 
 export const LOCATION_COLLECTIBLE_SPOTS: Record<LocationId, Array<{ x: number; y: number }>> = {
   library: [
-    { x: 260, y: 440 },
+    // Spread across Library -> Main Quad -> Classroom/Cafeteria so roaming feels expansive!
     { x: 560, y: 440 },
-    { x: 425, y: 580 },
-    { x: 640, y: 560 },
+    { x: 1195, y: 580 },
+    { x: 430, y: 1080 },
+    { x: 1500, y: 795 },
   ],
   hostel: [
     { x: 1800, y: 1170 },
-    { x: 2100, y: 1170 },
-    { x: 1965, y: 980 },
-    { x: 1680, y: 1020 },
+    { x: 1450, y: 980 },
+    { x: 760, y: 795 },
+    { x: 1965, y: 600 },
   ],
   classroom: [
     { x: 1020, y: 440 },
-    { x: 1350, y: 440 },
-    { x: 900, y: 600 },
-    { x: 1500, y: 600 },
+    { x: 1620, y: 440 },
+    { x: 860, y: 900 },
+    { x: 1480, y: 1140 },
   ],
   lab: [
     { x: 1820, y: 440 },
-    { x: 2120, y: 440 },
-    { x: 1970, y: 600 },
-    { x: 1700, y: 580 },
+    { x: 2100, y: 795 },
+    { x: 1360, y: 960 },
+    { x: 1680, y: 1140 },
   ],
   cafeteria: [
     { x: 280, y: 1170 },
